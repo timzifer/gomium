@@ -23,7 +23,7 @@ harness=${1:?usage: refdebug.sh <harness binary> [scenario ...]}
 shift
 if [ $# -eq 0 ]; then
 	set -- OSR FRAME BINDING BINDING_POPUP BINDING+V8_LISTENER POPUP NAV COOKIE CONTEXT \
-		DIALOG DOWNLOAD INTERCEPT SCHEME HANDLER DEVTOOLS PDF READY HTML RENDERER
+		DIALOG DOWNLOAD INTERCEPT SCHEME HANDLER DEVTOOLS PDF READY HTML RENDERER PERMISSION
 fi
 seconds=${GOMIUM_RUN_SECONDS:-12}
 logs=${REFDEBUG_LOGS:-build/refdebug}
@@ -82,6 +82,13 @@ expected_markers() {
 		echo 'renderer-test: six jobs ok'
 		echo 'renderer-test: http error reported'
 		echo 'renderer-test: closed'
+		;;
+	PERMISSION)
+		echo 'permission-test: default refused'
+		echo 'permission-test: local network allowed'
+		echo 'permission-test: default not remembered'
+		echo 'permission-test: WithPermissionPolicy ok'
+		echo 'permission-test: geolocation prompt seen'
 		;;
 	esac
 }

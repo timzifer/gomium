@@ -55,6 +55,7 @@ external message pump for 20 s and writes every paint to `shots/<µs>.jpg` (crea
 | `GOMIUM_HANDLER_TEST=1` | focus, keyboard, file dialog, frame and auth handlers that only log |
 | `GOMIUM_AUTH_TEST=1` | with the above: auth challenges answered with fixed credentials |
 | `GOMIUM_RESIZE_STRESS=1` | resizes the offscreen surface continuously, like a dragged parent window |
+| `GOMIUM_PERMISSION_TEST=1` | permission prompts: a public origin loads from 127.0.0.1 and asks for geolocation - refused without handler (page still loads), allowed by a policy, the default answer not remembered, `WithPermissionPolicy` |
 | `GOMIUM_RENDERER_TEST=1` | `pdf.Renderer` on the harness app: six jobs at once on two browsers (local server URLs and in-memory HTML), HTTP 404 as `HTTPError`, `Close` |
 | `GOMIUM_HTML_TEST=1` | `LoadHTML`: stylesheet, image, script and fetch from memory under the default and a custom base, fall-through to a local server, `Offline`, unmount by `LoadUrl` |
 | `GOMIUM_READY_TEST=1` | `WaitReady` against a local server with late resources (fetch after load, lazy image, web font): every option, timeout, load error, print after ready |
