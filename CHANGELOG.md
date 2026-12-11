@@ -14,6 +14,12 @@ fetched — they are listed for the record of what changed when.
 
 ### Added
 
+- `WithPermissionHandler` / `PermissionHandler`: decide permission prompts
+  (`OnShowPermissionPrompt`, `OnDismissPermissionPrompt`) and media access
+  (`OnRequestMediaAccessPermission`), now or later through the callback.
+  `WithPermissionPolicy(allow, allowMedia)` accepts the listed permissions and refuses the
+  rest; `PermissionAnyLocalNetwork` covers Chromium's Local Network Access (#47).
+- Harness scenario `PERMISSION` (`GOMIUM_PERMISSION_TEST=1`), part of `refdebug.sh`.
 - `PdfPrintOptions` carries every setting of CEF's PDF print: scale, paper size
   (`PaperA4Width` … constants, in inches), `PreferCSSPageSize`, margins (`PdfMarginType`),
   `PageRanges`, header and footer templates, tagged PDF and document outline.
@@ -37,7 +43,6 @@ fetched — they are listed for the record of what changed when.
   `examples/html2pdf` is a command around it.
 - Harness scenarios `PDF`, `READY`, `HTML` and `RENDERER` (`GOMIUM_*_TEST=1`), part of
   `refdebug.sh`.
-
 - `cefbundle -agent`: marks the application itself `LSUIElement`, so an offscreen host
   (`cmd/harness`, `examples/osr`) gets no Dock icon (#43).
 - CI job `refdebug (macos)`: the offscreen harness scenarios on `macos-latest` (arm64), out of
@@ -51,6 +56,11 @@ fetched — they are listed for the record of what changed when.
 
 ### Changed
 
+- Every client installs a permission handler. A prompt no `PermissionHandler` decides is
+  refused with `PermissionDismiss` instead of CEF's Alloy default, which left it pending:
+  a public page loading from `localhost` or the local network no longer keeps loading
+  forever — the resource is refused, the page finishes (#47). `PermissionDismiss` is not
+  stored in the profile, unlike `PermissionDeny`.
 - Every client installs its `cef_load_handler_t` and counts the open resource requests
   of its browsers (new `OnResourceLoadComplete` hook), with or without a `LoadHandler`
   or `RequestHandler` — the state behind `WaitReady`. Handlers see the same callbacks
