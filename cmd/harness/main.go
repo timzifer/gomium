@@ -326,6 +326,12 @@ func main() {
 				clientOptions = append(clientOptions, devToolsProbeOptions(logger)...)
 			}
 
+			// GOMIUM_PDF_TEST=1: PDF print with every option, in memory,
+			// failing and abandoned, plus DevTools Page.printToPDF
+			if pdfProbeEnabled() {
+				clientOptions = append(clientOptions, pdfProbeOptions()...)
+			}
+
 			// GOMIUM_BINDING_POPUP_TEST=1: let target="_blank" open a real popup
 			// browser (false = not cancelled) instead of navigating the opener
 			// The popup gets an offscreen view with its own client and guard;
@@ -556,6 +562,19 @@ func main() {
 								br.MouseClicked(200, 200, gomium.MouseButtonLeft, gomium.MouseButtonUp, 1)
 							}
 						}()
+					}
+
+					if pdfProbeEnabled() {
+						go runPdfProbe(logger, br)
+					}
+					if readyProbeEnabled() {
+						go runReadyProbe(logger, br)
+					}
+					if htmlProbeEnabled() {
+						go runHTMLProbe(logger, br)
+					}
+					if rendererProbeEnabled() {
+						go runRendererProbe(logger, app)
 					}
 
 					// GOMIUM_COOKIE_TEST=1: exercise the cookie manager - set,

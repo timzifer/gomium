@@ -23,7 +23,7 @@ harness=${1:?usage: refdebug.sh <harness binary> [scenario ...]}
 shift
 if [ $# -eq 0 ]; then
 	set -- OSR FRAME BINDING BINDING_POPUP BINDING+V8_LISTENER POPUP NAV COOKIE CONTEXT \
-		DIALOG DOWNLOAD INTERCEPT SCHEME HANDLER DEVTOOLS
+		DIALOG DOWNLOAD INTERCEPT SCHEME HANDLER DEVTOOLS PDF READY HTML RENDERER
 fi
 seconds=${GOMIUM_RUN_SECONDS:-12}
 logs=${REFDEBUG_LOGS:-build/refdebug}
@@ -56,6 +56,33 @@ expected_markers() {
 	SCHEME) echo 'heading color is rgb(0, 128, 0) (want rgb(0, 128, 0))' ;;
 	HANDLER) echo 'handler-test: main frame changed' ;;
 	DEVTOOLS) echo 'devtools: evaluate' ;;
+	PDF)
+		echo 'pdf-test: bytes ok'
+		echo 'pdf-test: file ok'
+		echo 'pdf-test: invalid range rejected'
+		echo 'pdf-test: abandoned temp file removed'
+		;;
+	READY)
+		echo 'ready-test: load ok'
+		echo 'ready-test: network idle ok'
+		echo 'ready-test: images and fonts ok'
+		echo 'ready-test: expression ok'
+		echo 'ready-test: not ready reported'
+		echo 'ready-test: pdf after ready'
+		echo 'ready-test: load error reported'
+		;;
+	HTML)
+		echo 'html-test: default base ok'
+		echo 'html-test: custom base ok'
+		echo 'html-test: fallthrough ok'
+		echo 'html-test: offline blocked request'
+		echo 'html-test: site unmounted'
+		;;
+	RENDERER)
+		echo 'renderer-test: six jobs ok'
+		echo 'renderer-test: http error reported'
+		echo 'renderer-test: closed'
+		;;
 	esac
 }
 
