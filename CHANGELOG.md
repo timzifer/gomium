@@ -12,6 +12,8 @@ fetched — they are listed for the record of what changed when.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
 ### Added
 
 - `WithPermissionHandler` / `PermissionHandler`: decide permission prompts
@@ -56,6 +58,9 @@ fetched — they are listed for the record of what changed when.
 
 ### Changed
 
+- **Breaking:** the `Browser` interface has four new methods — `PrintToPdfContext`,
+  `PrintToPdfBytes`, `WaitReady` and `LoadHTML`. Implementations of their own (test
+  doubles) need them too.
 - Every client installs a permission handler. A prompt no `PermissionHandler` decides is
   refused with `PermissionDismiss` instead of CEF's Alloy default, which left it pending:
   a public page loading from `localhost` or the local network no longer keeps loading
@@ -361,7 +366,8 @@ First tagged release.
   (`FetchRuntime`, package `cefdl`, `tools/cefdl`).
 - CI on Ubuntu, Windows and macOS.
 
-[Unreleased]: https://github.com/timzifer/gomium/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/timzifer/gomium/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/timzifer/gomium/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/timzifer/gomium/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/timzifer/gomium/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/timzifer/gomium/releases/tag/v0.5.0
