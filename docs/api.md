@@ -150,6 +150,10 @@ Find(text, forward, matchCase, findNext)    // results via WithFindHandlerFunc
 StopFinding(clearSelection bool)
 SetAudioMuted(muted bool)          IsAudioMuted() (bool, error)
 PrintToPdf(path string, opts PdfPrintOptions) error  // blocks until the file is written (timeout 30 s)
+PrintToPdfContext(ctx, path string, opts PdfPrintOptions) error
+PrintToPdfBytes(ctx, opts PdfPrintOptions) ([]byte, error)  // via a temp file, removed again
+LoadHTML(html string, opts LoadHTMLOptions) error  // in-memory site with a real origin, see below
+WaitReady(ctx, opts ReadyOptions) (ReadyState, error)  // load + network idle / fonts / images / JS expression
 FocusGained() / FocusLost()
 MouseMoved(x, y, mouseLeft, mods...)
 MouseClicked(x, y, button, direction, clickCount, mods...)
@@ -588,6 +592,154 @@ are independent of it.
 
 ---
 
+## HTML from memory (`LoadHTML`)
+
+`LoadString` puts the HTML into a `data:` URL: the document has an opaque origin,
+relative URLs resolve against nothing, and large documents hit URL limits. `LoadHTML`
+serves the document — and the files it references — from memory under a URL of your
+choice, inside the browser's own resource handling (no port is opened):
+
+```go
+//go:embed report
+var reportFiles embed.FS
+assets, _ := fs.Sub(reportFiles, "report")
+
+err := br.LoadHTML(html, gomium.LoadHTMLOptions{
+    BaseURL: "https://reports.example.com/q3/index.html", // default gomium.DefaultHTMLBaseURL
+    Assets:  assets,   // css/site.css → https://reports.example.com/q3/css/site.css
+    Offline: true,     // everything not served from memory is cancelled
+})
+state, err := br.WaitReady(ctx, gomium.ReadyOptions{Fonts: true, Images: true})
+```
+
+- The document is served at `BaseURL` (query and fragment ignored); `Assets` (any
+  `fs.FS`: `embed.FS`, `os.DirFS`, `fstest.MapFS`) are served relative to the directory
+  of `BaseURL` for GET and HEAD, the media type taken from the file extension.
+- Anything the site does not answer loads as usual — from the network, or from your
+  `ResourceInterceptor`. With a real site as `BaseURL` you can therefore override single
+  files. The default `https://gomium.invalid/` never resolves.
+- `Offline` cancels every other request (`data:`, `blob:` and `about:` URLs excepted)
+  before it reaches a `RequestHandler` or the network: use it for HTML from untrusted
+  sources (no tracking pixels, no requests into the local network, no `file://`).
+- The site stays mounted until the next `LoadHTML`, `LoadUrl` or `LoadString`; links
+  within it and `Reload` keep working.
+- A public origin — the default base, or any public host — that references
+  `localhost` or private network addresses triggers Chromium's *Local Network Access*
+  permission. gomium has no permission handler yet, so such a request never completes
+  and keeps the page loading (`WaitReady` waits for `ctx`). Use `Offline`, or a base on
+  the same private address.
+
+## Waiting for a page (`WaitReady`)
+
+`OnLoadEnd` fires before web fonts, lazy images or data the page fetches after its load
+event have arrived. `WaitReady` blocks until the main frame has finished loading and
+the conditions in `ReadyOptions` hold, or until `ctx` ends. Use it before
+`PrintToPdf*` or a screenshot:
+
+```go
+br.LoadUrl("https://example.com/report")
+ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+defer cancel()
+state, err := br.WaitReady(ctx, gomium.ReadyOptions{
+    NetworkIdle: 500 * time.Millisecond, // no request open for 500 ms
+    Fonts:       true,                   // document.fonts.status == "loaded"
+    Images:      true,                   // every <img> complete; lazy ones made eager
+    Expression:  "window.reportReady === true", // optional page signal
+})
+// state.HTTPStatus: status of the main document (4xx/5xx are no error)
+// err: *gomium.LoadError (DNS, refused, ...) or *gomium.NotReadyError (ctx ended;
+//      .Waiting names the unmet condition, errors.Is(err, context.DeadlineExceeded))
+```
+
+| Option | Waits for |
+|---|---|
+| (always) | the last navigation started with `LoadUrl`, `LoadString`, `Reload*` or the initial URL has committed, and the browser no longer loads |
+| `NetworkIdle` | at most `NetworkIdleMaxInflight` requests of the browser open, for that long (`0`/`500ms` ≈ Puppeteer's networkidle0, `2` ≈ networkidle2 for pages with long polling) |
+| `Fonts` | `document.fonts.status === "loaded"` |
+| `Images` | every `<img>` complete (loaded or failed); `loading="lazy"` is switched to eager first, as the offscreen viewport never reaches them |
+| `Expression` | a JavaScript expression in the main frame is truthy (polled every `PollInterval`, default 50 ms; exceptions count as not ready; promises are not awaited) |
+
+Every browser tracks its load state and its open requests (`OnBeforeResourceLoad` to
+`OnResourceLoadComplete`) itself, whether or not a `LoadHandler` or `RequestHandler`
+is installed. Limits:
+
+- Call `WaitReady` after starting the load: a navigation the page starts itself
+  (a script redirect after the load) is only waited for when it begins before the
+  check — `NetworkIdle` or an `Expression` cover that. `GoBack`/`GoForward` are not
+  tracked.
+- A navigation that never commits (a download, a same-document URL change) keeps
+  `WaitReady` waiting until `ctx` ends.
+- The page checks run JavaScript in the main frame; they need the gomium subprocess
+  (`ExecuteSubprocess`), as `ExecuteJavaScriptWithResult` does.
+
+## PDF printing
+
+`PrintToPdf`, `PrintToPdfContext` and `PrintToPdfBytes` print the current page through
+CEF's `print_to_pdf`. `PdfPrintOptions` carries every setting of DevTools'
+`Page.printToPDF`; the zero value keeps Chromium's defaults (portrait Letter, 1 cm
+margins). Lengths are in inches — `PaperA4Width`, `PaperA4Height` and friends hold the
+common paper sizes.
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+defer cancel()
+pdf, err := br.PrintToPdfBytes(ctx, gomium.PdfPrintOptions{
+    PrintBackground:     true,
+    PaperWidth:          gomium.PaperA4Width,
+    PaperHeight:         gomium.PaperA4Height,
+    MarginType:          gomium.PdfMarginCustom,
+    MarginTop:           0.8, MarginBottom: 0.8, MarginLeft: 0.5, MarginRight: 0.5,
+    DisplayHeaderFooter: true,
+    FooterTemplate:      `<div style="font-size:9px;width:100%;text-align:center">` +
+        `<span class="pageNumber"></span> / <span class="totalPages"></span></div>`,
+})
+```
+
+- CEF prints only to files: `PrintToPdfBytes` goes through a temporary file in
+  `os.TempDir` and removes it. When `ctx` ends first, the call returns `ctx.Err()` at
+  once and the file is removed as soon as CEF has finished with it.
+- A failed print returns `ErrPdfPrintFailed` (CEF gives no reason: an invalid
+  `PageRanges`, an unwritable path), a print the browser dropped `ErrPdfPrintAborted`.
+- The print needs the CEF UI thread: called from a CEF callback, it can only finish
+  with the external message pump. Give `ctx` a deadline.
+- The page is printed as it is when the call is made — wait for it with `WaitReady`
+  first.
+- Alternative: DevTools `Page.printToPDF` through `WithDevTools` returns the PDF base64
+  encoded in its answer, without a file (verified live on CEF 156, macOS).
+
+## Rendering PDFs (`pdf` package)
+
+`github.com/timzifer/gomium/pdf` puts `LoadHTML`/`LoadUrl`, `WaitReady` and
+`PrintToPdfBytes` together, html2pdf-style, on a pool of offscreen browsers:
+
+```go
+r := pdf.NewRenderer(app, pdf.Config{
+    Workers:        2,                                          // browsers in parallel
+    BrowserOptions: []gomium.BrowserOption{gomium.WithRequestContext(rc)}, // own profile
+})
+defer r.Close()
+
+// from any goroutine but the pumping one:
+doc, err := r.RenderURL(ctx, "https://example.com/invoice/42", pdf.Options{
+    Print: gomium.PdfPrintOptions{PaperWidth: gomium.PaperA4Width, PaperHeight: gomium.PaperA4Height},
+})
+doc, err = r.RenderHTML(ctx, html, gomium.LoadHTMLOptions{Assets: files, Offline: true}, pdf.Options{})
+```
+
+- The host owns the CEF application and its message loop; `NewRenderer` only adds a
+  client. Render calls block until CEF has done its part — never call them on the
+  thread that pumps.
+- Browsers are created on demand, up to `Workers`; further jobs wait for one (bounded
+  by their `ctx`). Between jobs a browser goes back to `about:blank`. A browser whose
+  print was abandoned (ctx ended during `PrintToPdfBytes`) is closed and replaced.
+- `Options.Ready` defaults to `pdf.DefaultReady` (load, 500 ms network idle, fonts,
+  images). A main document with HTTP status ≥ 400 fails with `*pdf.HTTPError` unless
+  `AllowHTTPErrors` is set.
+- All jobs of a Renderer share one browsing profile; use a `RequestContext` of its own
+  and one Renderer per tenant where pages must not see each other's cookies.
+
+`examples/html2pdf` is a complete command around it.
+
 ## Cookies
 
 ```go
@@ -688,6 +840,10 @@ Rules:
 | `GOMIUM_NAV_TEST=1` | navigation sequence (location.href, link click, window.open) |
 | `GOMIUM_SOFTNAV_TEST=1` | SPA soft navigation (regression test for the profiler crash) |
 | `GOMIUM_INTERCEPT_TEST=1` | ResourceInterceptor serves PDFs locally |
+| `GOMIUM_RENDERER_TEST=1` | `pdf.Renderer`: six jobs on two browsers (URL and in-memory HTML), HTTP error, Close |
+| `GOMIUM_HTML_TEST=1` | `LoadHTML`: in-memory site under default and custom base, fall-through to the server, `Offline`, unmount by `LoadUrl` |
+| `GOMIUM_READY_TEST=1` | `WaitReady` against a local server with late resources: load, network idle, images/fonts, expression, timeout, load error, print after ready |
+| `GOMIUM_PDF_TEST=1` | PDF print: every option, in memory, failing, abandoned; DevTools `Page.printToPDF`; leaves `shots/pdf-test.pdf` |
 | `GOMIUM_RESIZE_STRESS=1` | OSR resize endurance test |
 | `GOMIUM_WINDOW_TEST=1` | real window instead of OSR, drop page on `127.0.0.1:18776`; dragging files in shows names (JS) and paths (Go) side by side |
 | `GOMIUM_MT_LOOP=1` | multithreaded message loop instead of an external pump |
@@ -706,7 +862,7 @@ The harness uses its own profile `%TEMP%\gomium-test-profile`.
 5. **Decision callbacks** (CanDownload, PopupHandler, OnJsDialog,
    RunContextMenu, InterceptResource, CertificateErrorHandler) run synchronously
    on the UI/IO thread — never block, never call CookieManager or the like from them.
-   The same applies to the blocking browser methods `PrintToPdf`, `ZoomLevel`,
+   The same applies to the blocking browser methods `PrintToPdf*`, `ZoomLevel`,
    `IsAudioMuted`: do not call them from inside CEF callbacks (risk of deadlock).
 6. **Callback objects** (`JsDialogCallback`, `ContextMenuCallback`,
    `DownloadControl`) must be used exactly once, or only within the documented time window.
