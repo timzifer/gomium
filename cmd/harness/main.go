@@ -576,6 +576,9 @@ func main() {
 					if rendererProbeEnabled() {
 						go runRendererProbe(logger, app)
 					}
+					if permissionProbeEnabled() {
+						go runPermissionProbe(logger, app)
+					}
 
 					// GOMIUM_COOKIE_TEST=1: exercise the cookie manager - set,
 					// read back, delete, read again

@@ -373,3 +373,48 @@ const (
 // DefaultHTMLBaseURL is the document URL of Browser.LoadHTML without a
 // BaseURL; the reserved .invalid domain never resolves.
 const DefaultHTMLBaseURL = cef.DefaultHTMLBaseURL
+
+// Permissions a page can ask for (PermissionPrompt.Permissions, WithPermissionPolicy),
+// the answers to a prompt, and media capture permissions.
+const (
+	PermissionARSession                = cef.PermissionARSession
+	PermissionCameraPanTiltZoom        = cef.PermissionCameraPanTiltZoom
+	PermissionCameraStream             = cef.PermissionCameraStream
+	PermissionCapturedSurfaceControl   = cef.PermissionCapturedSurfaceControl
+	PermissionClipboard                = cef.PermissionClipboard
+	PermissionTopLevelStorageAccess    = cef.PermissionTopLevelStorageAccess
+	PermissionDiskQuota                = cef.PermissionDiskQuota
+	PermissionLocalFonts               = cef.PermissionLocalFonts
+	PermissionGeolocation              = cef.PermissionGeolocation
+	PermissionHandTracking             = cef.PermissionHandTracking
+	PermissionIdentityProvider         = cef.PermissionIdentityProvider
+	PermissionIdleDetection            = cef.PermissionIdleDetection
+	PermissionMicStream                = cef.PermissionMicStream
+	PermissionMidiSysex                = cef.PermissionMidiSysex
+	PermissionMultipleDownloads        = cef.PermissionMultipleDownloads
+	PermissionNotifications            = cef.PermissionNotifications
+	PermissionKeyboardLock             = cef.PermissionKeyboardLock
+	PermissionPointerLock              = cef.PermissionPointerLock
+	PermissionProtectedMediaIdentifier = cef.PermissionProtectedMediaIdentifier
+	PermissionRegisterProtocolHandler  = cef.PermissionRegisterProtocolHandler
+	PermissionStorageAccess            = cef.PermissionStorageAccess
+	PermissionVRSession                = cef.PermissionVRSession
+	PermissionWebAppInstallation       = cef.PermissionWebAppInstallation
+	PermissionWindowManagement         = cef.PermissionWindowManagement
+	PermissionFileSystemAccess         = cef.PermissionFileSystemAccess
+	PermissionLocalNetwork             = cef.PermissionLocalNetwork
+	PermissionLoopbackNetwork          = cef.PermissionLoopbackNetwork
+	PermissionLocalNetworkAccess       = cef.PermissionLocalNetworkAccess
+	PermissionSensors                  = cef.PermissionSensors
+	PermissionAmbientLogin             = cef.PermissionAmbientLogin
+	PermissionAnyLocalNetwork          = cef.PermissionAnyLocalNetwork
+	PermissionAccept                   = cef.PermissionAccept
+	PermissionDeny                     = cef.PermissionDeny
+	PermissionDismiss                  = cef.PermissionDismiss
+	PermissionIgnore                   = cef.PermissionIgnore
+	MediaPermissionNone                = cef.MediaPermissionNone
+	MediaPermissionDeviceAudioCapture  = cef.MediaPermissionDeviceAudioCapture
+	MediaPermissionDeviceVideoCapture  = cef.MediaPermissionDeviceVideoCapture
+	MediaPermissionDesktopAudioCapture = cef.MediaPermissionDesktopAudioCapture
+	MediaPermissionDesktopVideoCapture = cef.MediaPermissionDesktopVideoCapture
+)

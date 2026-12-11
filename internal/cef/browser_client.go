@@ -12,6 +12,7 @@ package cef
 #include "downloadhandler_bridge.h"
 #include "requestcontext_bridge.h"
 #include "jsdialoghandler_bridge.h"
+#include "permissionhandler_bridge.h"
 #include "focushandler_bridge.h"
 #include "keyboardhandler_bridge.h"
 #include "filedialoghandler_bridge.h"
@@ -71,6 +72,11 @@ type (
 
 		jsDialogHandlerPtr *C.cef_jsdialog_handler_t
 		jsDialogHandler    JsDialogHandler
+
+		// permission prompts: installed on every client, so a prompt
+		// without a PermissionHandler is denied instead of left pending
+		permissionHandlerPtr *C.cef_permission_handler_t
+		permissionHandler    PermissionHandler
 
 		contextMenuHandlerPtr *C.cef_context_menu_handler_t
 		contextMenuHandler    ContextMenuHandler
@@ -445,6 +451,10 @@ func (c *client) closeInternal(pump func()) error {
 		C.cJsDialogHandlerFree(c.jsDialogHandlerPtr)
 		c.jsDialogHandlerPtr = nil
 	}
+	if c.permissionHandlerPtr != nil {
+		C.cPermissionHandlerFree(c.permissionHandlerPtr)
+		c.permissionHandlerPtr = nil
+	}
 	if c.contextMenuHandlerPtr != nil {
 		C.cContextMenuHandlerFree(c.contextMenuHandlerPtr)
 		c.contextMenuHandlerPtr = nil
@@ -515,6 +525,7 @@ func (c *cefApp) NewClient(options ...ClientOption) Client {
 		loadHandlerPtr:            C.cLoadHandlerCreate(),
 		downloadHandlerPtr:        C.cDownloadHandlerCreate(),
 		jsDialogHandlerPtr:        C.cJsDialogHandlerCreate(),
+		permissionHandlerPtr:      C.cPermissionHandlerCreate(),
 		contextMenuHandlerPtr:     C.cContextMenuHandlerCreate(),
 		findHandlerPtr:            C.cFindHandlerCreate(),
 		dragHandlerPtr:            C.cDragHandlerCreate(),

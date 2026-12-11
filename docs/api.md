@@ -111,6 +111,8 @@ browsers on it (one after another).
 | `WithDownloadDirectory(dir, onUpdate)` | download everything to `dir`, optional progress callback |
 | `WithJsDialogHandler(h)` | handle alert/confirm/prompt/beforeunload |
 | `WithJsDialogsSuppressed()` | silence all JS dialogs |
+| `WithPermissionHandler(h)` | decide permission prompts and media access (see below) |
+| `WithPermissionPolicy(allow, allowMedia)` | accept these permissions, refuse the rest |
 | `WithContextMenuHandler(h)` | take over the right-click menu |
 | `WithContextMenuSuppressed()` | swallow the right-click menu |
 | `WithRequestHandler(h)` | intercept navigation/requests, ResourceInterceptor |
@@ -443,6 +445,49 @@ gomium.WithFindHandlerFunc(func(b gomium.Browser, r gomium.FindResult) { ... })
 br.StopFinding(true)                      // true = clear the selection
 ```
 
+### PermissionHandler
+
+Pages ask for permissions: geolocation, notifications, clipboard, the camera — and,
+when a public origin reaches `localhost` or a private address, *Local Network Access*
+(`PermissionLoopbackNetwork`, `PermissionLocalNetwork`). With the Alloy runtime style
+(every gomium browser) CEF's own default answers nothing: the request stays pending,
+and a subresource waiting for Local Network Access keeps the page loading forever.
+
+gomium therefore installs a permission handler on every client. Without a
+`PermissionHandler` every prompt is refused with `PermissionDismiss`, media access is
+denied.
+
+```go
+// the common case: allow local network access, refuse everything else
+gomium.WithPermissionPolicy(gomium.PermissionAnyLocalNetwork, 0)
+
+// or decide yourself (UI thread - answer now, or keep the callback and answer later)
+type perms struct{}
+func (perms) OnShowPermissionPrompt(b gomium.Browser, p gomium.PermissionPrompt, cb gomium.PermissionPromptCallback) bool {
+    if p.Permissions&^gomium.PermissionGeolocation == 0 && trusted(p.Origin) {
+        cb.Continue(gomium.PermissionAccept)
+    } else {
+        cb.Continue(gomium.PermissionDismiss)
+    }
+    return true // false: refused with PermissionDismiss
+}
+func (perms) OnDismissPermissionPrompt(b gomium.Browser, id uint64, r gomium.PermissionResult) {}
+func (perms) OnRequestMediaAccessPermission(b gomium.Browser, origin string,
+    requested gomium.MediaPermission, cb gomium.MediaAccessCallback) bool {
+    cb.Cancel(); return true // false: denied
+}
+```
+
+- **Chromium remembers decisions.** `PermissionAccept` and `PermissionDeny` are stored
+  per origin in the profile — on disk with a cache path — and the origin is not asked
+  again. The in-memory contexts of `NewRequestContext()` inherit what the global
+  profile blocks. `PermissionDismiss` is not stored, which is why gomium's default and
+  `WithPermissionPolicy` refuse with it; Chromium embargoes an origin for a while after
+  three dismissals in a row, refusing it without a prompt.
+- One prompt may carry several permissions (`PermissionPrompt.Permissions` is a
+  bitmask); `WithPermissionPolicy` accepts it only if all of them are allowed.
+- `PermissionIgnore` leaves the page waiting — rarely what an embedder wants.
+
 ### CertificateErrorHandler
 
 ```go
@@ -624,10 +669,11 @@ state, err := br.WaitReady(ctx, gomium.ReadyOptions{Fonts: true, Images: true})
 - The site stays mounted until the next `LoadHTML`, `LoadUrl` or `LoadString`; links
   within it and `Reload` keep working.
 - A public origin — the default base, or any public host — that references
-  `localhost` or private network addresses triggers Chromium's *Local Network Access*
-  permission. gomium has no permission handler yet, so such a request never completes
-  and keeps the page loading (`WaitReady` waits for `ctx`). Use `Offline`, or a base on
-  the same private address.
+  `localhost` or private network addresses needs Chromium's *Local Network Access*
+  permission. Without a `PermissionHandler` it is refused (the page still finishes
+  loading, the resource is missing); allow it with
+  `WithPermissionPolicy(gomium.PermissionAnyLocalNetwork, 0)` — see
+  [Permissions](#permissionhandler).
 
 ## Waiting for a page (`WaitReady`)
 
@@ -840,6 +886,7 @@ Rules:
 | `GOMIUM_NAV_TEST=1` | navigation sequence (location.href, link click, window.open) |
 | `GOMIUM_SOFTNAV_TEST=1` | SPA soft navigation (regression test for the profiler crash) |
 | `GOMIUM_INTERCEPT_TEST=1` | ResourceInterceptor serves PDFs locally |
+| `GOMIUM_PERMISSION_TEST=1` | Local Network Access and geolocation: refused without handler, allowed by a policy, default not remembered, `WithPermissionPolicy` |
 | `GOMIUM_RENDERER_TEST=1` | `pdf.Renderer`: six jobs on two browsers (URL and in-memory HTML), HTTP error, Close |
 | `GOMIUM_HTML_TEST=1` | `LoadHTML`: in-memory site under default and custom base, fall-through to the server, `Offline`, unmount by `LoadUrl` |
 | `GOMIUM_READY_TEST=1` | `WaitReady` against a local server with late resources: load, network idle, images/fonts, expression, timeout, load error, print after ready |

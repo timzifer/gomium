@@ -436,3 +436,19 @@ func WithWindowlessFrameRate(rate int) BrowserOption { return cef.WithWindowless
 func WithDevTools(receiver func(instance Browser, dt DevTools)) ClientOption {
 	return cef.WithDevTools(receiver)
 }
+
+// WithPermissionHandler decides the permission requests of the client's
+// pages. Without one, every prompt is refused with PermissionDismiss - CEF's
+// own default leaves it pending, which keeps a page waiting for Local
+// Network Access loading forever.
+func WithPermissionHandler(handler PermissionHandler) ClientOption {
+	return cef.WithPermissionHandler(handler)
+}
+
+// WithPermissionPolicy accepts every prompt that asks only for permissions in
+// allow, and media access that asks only for media in allowMedia; all other
+// requests are refused. WithPermissionPolicy(PermissionAnyLocalNetwork, 0)
+// lets public pages load resources from localhost and the local network.
+func WithPermissionPolicy(allow PermissionType, allowMedia MediaPermission) ClientOption {
+	return cef.WithPermissionPolicy(allow, allowMedia)
+}

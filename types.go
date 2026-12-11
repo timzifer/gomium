@@ -175,6 +175,29 @@ type CustomScheme = cef.CustomScheme
 // the zero value keeps Chromium's defaults. Lengths are in inches.
 type PdfPrintOptions = cef.PdfPrintOptions
 
+// PermissionHandler decides the permission requests of pages (geolocation,
+// notifications, local network access, camera, ...). Without one, every
+// prompt is refused (PermissionDismiss); see WithPermissionPolicy.
+type PermissionHandler = cef.PermissionHandler
+
+// PermissionPrompt describes one permission prompt.
+type PermissionPrompt = cef.PermissionPrompt
+
+// PermissionPromptCallback answers a prompt the handler took over.
+type PermissionPromptCallback = cef.PermissionPromptCallback
+
+// MediaAccessCallback answers a media access request the handler took over.
+type MediaAccessCallback = cef.MediaAccessCallback
+
+// PermissionType is a set of permissions (bitmask of the Permission* constants).
+type PermissionType = cef.PermissionType
+
+// PermissionResult answers a permission prompt.
+type PermissionResult = cef.PermissionResult
+
+// MediaPermission is a set of media capture permissions.
+type MediaPermission = cef.MediaPermission
+
 // LoadHTMLOptions configure Browser.LoadHTML: the document URL (BaseURL),
 // the files served next to it (Assets, any fs.FS) and Offline, which blocks
 // every request the in-memory site does not answer.
