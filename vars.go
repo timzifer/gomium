@@ -17,6 +17,14 @@ var MessageIdentifierNotRegisteredError = cef.MessageIdentifierNotRegisteredErro
 
 var RequestInvalidatedErr = cef.RequestInvalidatedErr
 
+// ErrPdfPrintFailed: CEF could not write the PDF (an invalid PageRanges, an
+// unwritable path, a page that cannot be printed). CEF gives no detail.
+var ErrPdfPrintFailed = cef.ErrPdfPrintFailed
+
+// ErrPdfPrintAborted: CEF dropped the print without an answer, usually
+// because the browser closed meanwhile.
+var ErrPdfPrintAborted = cef.ErrPdfPrintAborted
+
 // JavaScriptEvaluationTimeout bounds how long an ExecuteJavaScriptWithResult
 // callback may stay pending. If no response arrives in time (e.g. the render
 // process died), the callback is resolved with an error. Zero disables the

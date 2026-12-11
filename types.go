@@ -171,8 +171,33 @@ type BindingCall = cef.BindingCall
 // WithCustomScheme and answered from a ResourceInterceptor.
 type CustomScheme = cef.CustomScheme
 
-// PdfPrintOptions keeps Chromium's defaults for everything not listed.
+// PdfPrintOptions are the settings of a PDF print (see Browser.PrintToPdf);
+// the zero value keeps Chromium's defaults. Lengths are in inches.
 type PdfPrintOptions = cef.PdfPrintOptions
+
+// LoadHTMLOptions configure Browser.LoadHTML: the document URL (BaseURL),
+// the files served next to it (Assets, any fs.FS) and Offline, which blocks
+// every request the in-memory site does not answer.
+type LoadHTMLOptions = cef.LoadHTMLOptions
+
+// ReadyOptions selects what Browser.WaitReady waits for beyond the finished
+// load of the main frame: network idle, web fonts, images, a JavaScript
+// expression. The zero value waits for the load only.
+type ReadyOptions = cef.ReadyOptions
+
+// ReadyState describes the page Browser.WaitReady found ready.
+type ReadyState = cef.ReadyState
+
+// LoadError reports a failed load of the main frame (net error code, text,
+// URL), returned by Browser.WaitReady.
+type LoadError = cef.LoadError
+
+// NotReadyError is returned by Browser.WaitReady when its context ends
+// first; it names the unmet condition and wraps the context's error.
+type NotReadyError = cef.NotReadyError
+
+// PdfMarginType selects the page margins of a PDF print.
+type PdfMarginType = cef.PdfMarginType
 
 // PopupRequest carries the information about a popup the page wants to open
 // (window.open, target="_blank", shift-click, ...).

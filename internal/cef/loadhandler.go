@@ -52,6 +52,15 @@ func loadHandler(handler *C.cef_load_handler_t, cefBrowser *C.cef_browser_t) (Lo
 	return found.loadHandler, found.browserByIdentifier(int(C.cBridgeGetBrowserIdentifier(cefBrowser)))
 }
 
+// readinessOf returns the WaitReady state of the browser, nil if it is not
+// (or no longer) registered.
+func readinessOf(instance Browser) *readiness {
+	if b, ok := instance.(*browser); ok && b != nil {
+		return &b.ready
+	}
+	return nil
+}
+
 //export goGetLoadHandler
 func goGetLoadHandler(ptr *C.cef_client_t) *C.cef_load_handler_t {
 
@@ -63,7 +72,9 @@ func goGetLoadHandler(ptr *C.cef_client_t) *C.cef_load_handler_t {
 	c.Lock()
 	defer c.Unlock()
 
-	if c.loadHandlerPtr == nil || c.loadHandler == nil {
+	// installed even without a LoadHandler: the browsers track their load
+	// state for WaitReady
+	if c.loadHandlerPtr == nil {
 		return nil
 	}
 	addRefBase(unsafe.Pointer(c.loadHandlerPtr))
@@ -78,7 +89,11 @@ func goLoadHandlerOnLoadingStateChange(self *C.cef_load_handler_t,
 	canGoForward C.int) {
 	defer releaseBase(unsafe.Pointer(cefBrowser))
 
-	if handler, browserInstance := loadHandler(self, cefBrowser); handler != nil {
+	handler, browserInstance := loadHandler(self, cefBrowser)
+	if r := readinessOf(browserInstance); r != nil {
+		r.loadingStateChanged(isLoading != 0)
+	}
+	if handler != nil {
 		go handler.OnLoadingStateChange(browserInstance, isLoading != 0, canGoBack != 0, canGoForward != 0)
 	}
 }
@@ -93,7 +108,11 @@ func goLoadHandlerOnLoadStart(self *C.cef_load_handler_t,
 	isMain := theFrame.IsMain()
 	theFrame.Release()
 
-	if handler, browserInstance := loadHandler(self, cefBrowser); handler != nil {
+	handler, browserInstance := loadHandler(self, cefBrowser)
+	if r := readinessOf(browserInstance); r != nil && isMain {
+		r.mainFrameCommitted()
+	}
+	if handler != nil {
 		go handler.OnLoadStart(browserInstance, isMain)
 	}
 }
@@ -109,7 +128,11 @@ func goLoadHandlerOnLoadEnd(self *C.cef_load_handler_t,
 	isMain := theFrame.IsMain()
 	theFrame.Release()
 
-	if handler, browserInstance := loadHandler(self, cefBrowser); handler != nil {
+	handler, browserInstance := loadHandler(self, cefBrowser)
+	if r := readinessOf(browserInstance); r != nil && isMain {
+		r.mainFrameLoaded(int(httpStatusCode))
+	}
+	if handler != nil {
 		go handler.OnLoadEnd(browserInstance, isMain, int(httpStatusCode))
 	}
 }
@@ -127,7 +150,12 @@ func goLoadHandlerOnLoadError(self *C.cef_load_handler_t,
 	isMain := theFrame.IsMain()
 	theFrame.Release()
 
-	if handler, browserInstance := loadHandler(self, cefBrowser); handler != nil {
-		go handler.OnLoadError(browserInstance, isMain, int(errorCode), cefToGoString(errorText), cefToGoString(failedUrl))
+	handler, browserInstance := loadHandler(self, cefBrowser)
+	text, failed := cefToGoString(errorText), cefToGoString(failedUrl)
+	if r := readinessOf(browserInstance); r != nil && isMain {
+		r.mainFrameFailed(int(errorCode), text, failed)
+	}
+	if handler != nil {
+		go handler.OnLoadError(browserInstance, isMain, int(errorCode), text, failed)
 	}
 }

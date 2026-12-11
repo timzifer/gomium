@@ -345,3 +345,31 @@ const WodSingletonTab = cef.WodSingletonTab
 const WodSwitchToTab = cef.WodSwitchToTab
 
 const WodUnknown = cef.WodUnknown
+
+// PdfMarginDefault keeps Chromium's default margins of 1 cm (~0.4 in).
+const PdfMarginDefault = cef.PdfMarginDefault
+
+// PdfMarginNone prints without margins.
+const PdfMarginNone = cef.PdfMarginNone
+
+// PdfMarginCustom uses the Margin* values of PdfPrintOptions.
+const PdfMarginCustom = cef.PdfMarginCustom
+
+// Paper sizes in inches for PdfPrintOptions.PaperWidth and PaperHeight
+// (portrait; Landscape turns the page).
+const (
+	PaperA3Width      = cef.PaperA3Width
+	PaperA3Height     = cef.PaperA3Height
+	PaperA4Width      = cef.PaperA4Width
+	PaperA4Height     = cef.PaperA4Height
+	PaperA5Width      = cef.PaperA5Width
+	PaperA5Height     = cef.PaperA5Height
+	PaperLetterWidth  = cef.PaperLetterWidth
+	PaperLetterHeight = cef.PaperLetterHeight
+	PaperLegalWidth   = cef.PaperLegalWidth
+	PaperLegalHeight  = cef.PaperLegalHeight
+)
+
+// DefaultHTMLBaseURL is the document URL of Browser.LoadHTML without a
+// BaseURL; the reserved .invalid domain never resolves.
+const DefaultHTMLBaseURL = cef.DefaultHTMLBaseURL

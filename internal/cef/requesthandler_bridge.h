@@ -14,6 +14,8 @@ void cRequestHandlerFree(struct _cef_request_handler_t* handler);
 struct _cef_resource_request_handler_t* cResourceRequestHandlerCreate();
 void cResourceRequestHandlerFree(struct _cef_resource_request_handler_t* handler);
 
+uint64_t cBridgeRequestGetIdentifier(struct _cef_request_t* request);
+
 void cBridgeContinueResourceLoad(struct _cef_callback_t* callback);
 void cBridgeCancelResourceLoad(struct _cef_callback_t* callback);
 

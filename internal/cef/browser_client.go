@@ -237,6 +237,9 @@ func (c *client) NewBrowser(opts ...BrowserOption) (Browser, error) {
 
 	initialUrl := cefString(newBrowser.settings.initialUrl)
 	defer cefStringFree(initialUrl)
+	if newBrowser.settings.initialUrl != "" {
+		newBrowser.ready.navigationRequested()
+	}
 
 	// cef_browser_host_create_browser consumes a reference on the client and,
 	// when given, on the request context.
