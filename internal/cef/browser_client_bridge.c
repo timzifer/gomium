@@ -57,6 +57,10 @@ static struct _cef_frame_handler_t* CEF_CALLBACK get_frame_handler_trampoline(st
     return goGetFrameHandler(self);
 }
 
+static struct _cef_permission_handler_t* CEF_CALLBACK get_permission_handler_trampoline(struct _cef_client_t* self) {
+    return goGetPermissionHandler(self);
+}
+
 static int CEF_CALLBACK on_process_message_received_trampoline(struct _cef_client_t* self, struct _cef_browser_t* browser, struct _cef_frame_t* frame, cef_process_id_t source_process, struct _cef_process_message_t* message) {
     return goOnProcessMessageReceived(self, browser, frame, source_process, message);
 }
@@ -80,6 +84,7 @@ struct _cef_client_t* cClientCreate() { DEBUG_CALL;
 	client -> get_keyboard_handler = get_keyboard_handler_trampoline;
 	client -> get_dialog_handler = get_dialog_handler_trampoline;
 	client -> get_frame_handler = get_frame_handler_trampoline;
+	client -> get_permission_handler = get_permission_handler_trampoline;
 	client -> on_process_message_received = on_process_message_received_trampoline;
 
     return client;
