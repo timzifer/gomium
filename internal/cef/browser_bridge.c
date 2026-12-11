@@ -171,16 +171,10 @@ struct _cef_pdf_print_callback_t* cPdfPrintCallbackCreate() { DEBUG_CALL;
 
 void cBridgeBrowserPrintToPdf(struct _cef_browser_t *browser,
                               const cef_string_t* path,
-                              int landscape,
-                              int printBackground,
+                              const cef_pdf_print_settings_t* settings,
                               struct _cef_pdf_print_callback_t* callback) {
-    cef_pdf_print_settings_t settings = {0};
-    settings.size = sizeof(cef_pdf_print_settings_t);
-    settings.landscape = landscape;
-    settings.print_background = printBackground;
-
     struct _cef_browser_host_t *browserHost = browser -> get_host(browser);
-    browserHost -> print_to_pdf(browserHost, path, &settings, callback);
+    browserHost -> print_to_pdf(browserHost, path, settings, callback);
     ((cef_base_ref_counted_t*)browserHost)->release((cef_base_ref_counted_t*)browserHost);
 }
 

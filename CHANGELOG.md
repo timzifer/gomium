@@ -14,6 +14,30 @@ fetched — they are listed for the record of what changed when.
 
 ### Added
 
+- `PdfPrintOptions` carries every setting of CEF's PDF print: scale, paper size
+  (`PaperA4Width` … constants, in inches), `PreferCSSPageSize`, margins (`PdfMarginType`),
+  `PageRanges`, header and footer templates, tagged PDF and document outline.
+- `Browser.PrintToPdfContext(ctx, path, opts)` and `Browser.PrintToPdfBytes(ctx, opts)`:
+  bounded by a context instead of the fixed 30 s, and the PDF in memory (new methods on
+  the `Browser` interface). A print whose context ended has its temporary file removed
+  once CEF is done with it.
+- `ErrPdfPrintFailed` and `ErrPdfPrintAborted` for `errors.Is`.
+- `Browser.WaitReady(ctx, ReadyOptions)`: blocks until the main frame finished loading
+  and, optionally, the network is idle, web fonts and images (lazy ones included) are
+  loaded, or a JavaScript expression of the page is true. Returns the main document's
+  HTTP status, a `*LoadError` for a failed load or a `*NotReadyError` naming the unmet
+  condition when `ctx` ends.
+- `Browser.LoadHTML(html, LoadHTMLOptions)`: serves a document and its files (`Assets`,
+  any `fs.FS`) from memory under a real URL (`BaseURL`, default
+  `DefaultHTMLBaseURL`), so relative URLs, web fonts and `fetch()` work — unlike the
+  `data:` URL of `LoadString`. `Offline` cancels every request the in-memory site does
+  not answer, for untrusted HTML.
+- Package `pdf`: `Renderer` renders URLs and in-memory HTML into PDFs on a pool of
+  offscreen browsers (load, `WaitReady`, print), with `HTTPError` for 4xx/5xx documents.
+  `examples/html2pdf` is a command around it.
+- Harness scenarios `PDF`, `READY`, `HTML` and `RENDERER` (`GOMIUM_*_TEST=1`), part of
+  `refdebug.sh`.
+
 - `cefbundle -agent`: marks the application itself `LSUIElement`, so an offscreen host
   (`cmd/harness`, `examples/osr`) gets no Dock icon (#43).
 - CI job `refdebug (macos)`: the offscreen harness scenarios on `macos-latest` (arm64), out of
@@ -24,6 +48,13 @@ fetched — they are listed for the record of what changed when.
   per process; until it was answered the network service blocked, page loads stalled and
   shutdown ended in Chromium's teardown watchdog (exit 2). `cmd/harness` and both
   examples turn it on. It leaves the profile on disk unprotected — see `docs/osx.md`.
+
+### Changed
+
+- Every client installs its `cef_load_handler_t` and counts the open resource requests
+  of its browsers (new `OnResourceLoadComplete` hook), with or without a `LoadHandler`
+  or `RequestHandler` — the state behind `WaitReady`. Handlers see the same callbacks
+  as before.
 
 ### Fixed
 

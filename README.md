@@ -285,6 +285,7 @@ callers a slice they cannot convert.
 | path | contents |
 | --- | --- |
 | `*.go` (root) | the public API: type aliases and forwards over `internal/cef` |
+| `pdf` | PDF rendering on a browser pool (`Renderer`), built on the public API |
 | `internal/cef` | the cgo binding itself — `*_bridge.c/h` and their Go siblings |
 | `internal/cefshim` | generated runtime-binding shim: trampolines, pointer table, loader |
 | `include/` | vendored CEF headers, patched |
@@ -293,7 +294,7 @@ callers a slice they cannot convert.
 | `tools/cefbundle` | macOS `.app` bundle builder |
 | `tools/cefdiff` | C-API diff scripts for a CEF version upgrade |
 | `tools/refcheck` | refcount lint for the cgo boundary (CI) |
-| `examples/` | minimal, copyable hosts: `osr`, `window` |
+| `examples/` | minimal, copyable hosts: `osr`, `window`, `html2pdf` |
 | `cmd/harness` | manual test harness, driven by `GOMIUM_*` env vars |
 | `Release/` | CEF runtime — downloaded, git-ignored |
 | `docs/` | API reference, per-platform guides, CEF internals and upgrade procedure |
@@ -304,8 +305,10 @@ callers a slice they cannot convert.
   to a PNG.
 - [`examples/window`](examples/window) — minimal native window (Windows, macOS), ends
   when the window is closed.
+- [`examples/html2pdf`](examples/html2pdf) — a URL or a local HTML file (with its
+  assets, optionally offline) to PDF through the [`pdf`](pdf) package.
 
-Both use the external message pump driven from the main thread, and both are meant to
+All use the external message pump driven from the main thread, and all are meant to
 be copied. [`cmd/harness`](cmd/harness) is the opposite: the test driver with
 twenty-odd `GOMIUM_*` scenarios, documented in its own README. `cmd/harness/refdebug.sh`
 runs the offscreen scenarios unattended — against a `refdebug` build in CI, against

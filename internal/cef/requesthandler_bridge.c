@@ -94,6 +94,20 @@ static void CEF_CALLBACK on_protocol_execution_trampoline(struct _cef_resource_r
     goOnProtocolExecution(self, browser, frame, request, allow_os_execution);
 }
 
+static void CEF_CALLBACK on_resource_load_complete_trampoline(struct _cef_resource_request_handler_t* self,
+                                                             struct _cef_browser_t* browser,
+                                                             struct _cef_frame_t* frame,
+                                                             struct _cef_request_t* request,
+                                                             struct _cef_response_t* response,
+                                                             cef_urlrequest_status_t status,
+                                                             int64_t received_content_length) {
+    goOnResourceLoadComplete(self, browser, frame, request, response);
+}
+
+uint64_t cBridgeRequestGetIdentifier(struct _cef_request_t* request) {
+    return request->get_identifier(request);
+}
+
 struct _cef_resource_request_handler_t* cResourceRequestHandlerCreate() { DEBUG_CALL;
     cef_resource_request_handler_t* handler = (cef_resource_request_handler_t*)calloc(1, sizeof(cef_resource_request_handler_t));
     handler -> base.size = sizeof(cef_resource_request_handler_t);
@@ -102,6 +116,7 @@ struct _cef_resource_request_handler_t* cResourceRequestHandlerCreate() { DEBUG_
     handler -> on_before_resource_load = on_before_resource_load_trampoline;
     handler -> on_protocol_execution = on_protocol_execution_trampoline;
     handler -> get_resource_handler = get_resource_handler_trampoline;
+    handler -> on_resource_load_complete = on_resource_load_complete_trampoline;
 
     return handler;
 }

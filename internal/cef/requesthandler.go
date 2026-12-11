@@ -301,11 +301,8 @@ func goResourceRequestGetResourceHandler(
 	defer r.invalidateAndRelease()
 
 	handler, browserInstance := resourceRequestHandler(self, cefBrowser)
-	if handler == nil {
-		return nil
-	}
-	interceptor, isInterceptor := handler.(ResourceInterceptor)
-	if !isInterceptor {
+	site := htmlSiteOf(browserInstance)
+	if handler == nil && site == nil {
 		return nil
 	}
 
@@ -313,8 +310,20 @@ func goResourceRequestGetResourceHandler(
 	if urlErr != nil {
 		return nil
 	}
+	method := r.GetMethod()
 
-	fn := interceptor.InterceptResource(browserInstance, requestUrl, r.GetMethod())
+	// the LoadHTML site answers first: the embedder mounted it explicitly
+	var fn ResourceContentFn
+	if site != nil {
+		fn = site.serve(requestUrl, method)
+	}
+	if fn == nil {
+		interceptor, isInterceptor := handler.(ResourceInterceptor)
+		if !isInterceptor {
+			return nil
+		}
+		fn = interceptor.InterceptResource(browserInstance, requestUrl, method)
+	}
 	if fn == nil {
 		return nil
 	}
@@ -335,6 +344,9 @@ func goOnBeforeResourceLoad(
 	defer releaseBase(unsafe.Pointer(cefBrowser))
 	defer releaseBase(unsafe.Pointer(frame))
 
+	// read before the request wrapper takes over the reference
+	requestId := uint64(C.cBridgeRequestGetIdentifier(cefRequest))
+
 	// the request wrapper owns the reference carried by the parameter; it is
 	// invalidated below (or by Continue/Cancel in the async case), so late
 	// accesses from user code degrade safely instead of touching freed memory
@@ -348,7 +360,16 @@ func goOnBeforeResourceLoad(
 		cb:  callback,
 		req: r,
 	}
-	if handler, browserInstance := resourceRequestHandler(self, cefBrowser); handler != nil {
+	handler, browserInstance := resourceRequestHandler(self, cefBrowser)
+	blocked := false
+	if site := htmlSiteOf(browserInstance); site != nil && site.offline {
+		requestUrl, _ := r.GetUrl()
+		// Offline: the request never reaches the handler or the network
+		blocked = !site.allows(requestUrl, r.GetMethod())
+	}
+	if blocked {
+		result = C.RV_CANCEL
+	} else if handler != nil {
 		switch handler.OnBeforeResourceLoad(browserInstance, r, asyncResult) {
 		case ResourceLoadContinue:
 			result = C.RV_CONTINUE
@@ -360,6 +381,13 @@ func goOnBeforeResourceLoad(
 		}
 	} else {
 		result = C.RV_CONTINUE
+	}
+
+	// network tracking for WaitReady; a cancelled request never completes
+	if result != C.RV_CANCEL {
+		if ready := readinessOf(browserInstance); ready != nil {
+			ready.requestStarted(requestId)
+		}
 	}
 
 	if !async {
@@ -381,6 +409,29 @@ func goOnBeforeResourceLoad(
 	}
 
 	return
+}
+
+//export goOnResourceLoadComplete
+func goOnResourceLoadComplete(
+	self *C.cef_resource_request_handler_t,
+	cefBrowser *C.cef_browser_t,
+	frame *C.cef_frame_t,
+	cefRequest *C.cef_request_t,
+	response *C.cef_response_t) {
+	defer releaseBase(unsafe.Pointer(cefBrowser))
+	defer releaseBase(unsafe.Pointer(frame))
+	defer releaseBase(unsafe.Pointer(cefRequest))
+	defer releaseBase(unsafe.Pointer(response))
+
+	if cefBrowser == nil {
+		return
+	}
+	// may arrive after OnBeforeClose: the browser is then unregistered and
+	// the lookup finds nothing
+	_, browserInstance := resourceRequestHandler(self, cefBrowser)
+	if ready := readinessOf(browserInstance); ready != nil {
+		ready.requestFinished(uint64(C.cBridgeRequestGetIdentifier(cefRequest)))
+	}
 }
 
 //export goOnBeforeBrowse

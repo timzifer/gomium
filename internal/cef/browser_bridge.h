@@ -37,10 +37,11 @@ void cBridgeBrowserSetAudioMuted(struct _cef_browser_t *browser, int muted);
 int cBridgeBrowserIsAudioMuted(struct _cef_browser_t *browser);
 
 struct _cef_pdf_print_callback_t* cPdfPrintCallbackCreate();
+// settings is only read during the call: print_to_pdf copies it, so the
+// caller frees its strings right after.
 void cBridgeBrowserPrintToPdf(struct _cef_browser_t *browser,
                               const cef_string_t* path,
-                              int landscape,
-                              int printBackground,
+                              const cef_pdf_print_settings_t* settings,
                               struct _cef_pdf_print_callback_t* callback REF_CONSUMED);
 
 // The DevTools bridge builds the parameter dictionary in single steps so the

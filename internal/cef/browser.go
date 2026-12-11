@@ -7,12 +7,13 @@ package cef
 */
 import "C"
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
 	"io"
 	"sync"
-	"time"
+	"sync/atomic"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -35,6 +36,14 @@ type (
 		// both set in OnAfterCreated, cleared in OnBeforeClose
 		devTools             *devToolsSession
 		devToolsRegistration *C.cef_registration_t
+
+		// ready tracks load and network state for WaitReady; it has a
+		// mutex of its own (written from the UI and IO threads)
+		ready readiness
+
+		// site is the in-memory site of LoadHTML, nil if none; read on the
+		// IO thread for every resource request
+		site atomic.Pointer[htmlSite]
 	}
 
 	Browser interface {
@@ -64,6 +73,20 @@ type (
 
 		LoadString(data string, url string)
 		LoadUrl(url string)
+		// LoadHTML serves html and, optionally, the files it references
+		// from memory under options.BaseURL and navigates there. Unlike
+		// LoadString the document gets a real origin: relative URLs, web
+		// fonts and fetch() work. Offline blocks every other request. The
+		// site stays until the next LoadHTML, LoadUrl or LoadString.
+		LoadHTML(html string, options LoadHTMLOptions) error
+
+		// WaitReady blocks until the main frame finished loading and the
+		// conditions of options hold (network idle, web fonts, images, a
+		// JavaScript expression), or ctx ends. Call it after the load was
+		// started (LoadUrl, LoadString, Reload or the initial URL). A failed
+		// main-frame load returns a *LoadError, an expired ctx a
+		// *NotReadyError naming the unmet condition.
+		WaitReady(ctx context.Context, options ReadyOptions) (ReadyState, error)
 
 		GoBack()
 		GoForward()
@@ -88,8 +111,15 @@ type (
 		IsAudioMuted() (bool, error)
 
 		// PrintToPdf renders the current page into a PDF file and blocks
-		// until the file is written.
+		// until the file is written, for at most 30 seconds.
 		PrintToPdf(path string, options PdfPrintOptions) error
+		// PrintToPdfContext is PrintToPdf bounded by ctx instead of the
+		// fixed timeout. Give ctx a deadline when calling from a CEF
+		// callback: the print needs the UI thread to finish.
+		PrintToPdfContext(ctx context.Context, path string, options PdfPrintOptions) error
+		// PrintToPdfBytes renders the current page into a PDF and returns
+		// it, through a temporary file that is removed again.
+		PrintToPdfBytes(ctx context.Context, options PdfPrintOptions) ([]byte, error)
 
 		FocusGained()
 		FocusLost()
@@ -399,89 +429,6 @@ func cBool(v bool) C.int {
 	return 0
 }
 
-// PdfPrintOptions keeps Chromium's defaults for everything not listed.
-type PdfPrintOptions struct {
-	Landscape       bool
-	PrintBackground bool
-}
-
-var (
-	pdfPendingLock sync.Mutex
-	pdfPending     = make(map[unsafe.Pointer]chan bool)
-)
-
-//export goPdfPrintFinished
-func goPdfPrintFinished(self unsafe.Pointer, ok C.int) {
-	pdfPendingLock.Lock()
-	ch, found := pdfPending[self]
-	delete(pdfPending, self)
-	pdfPendingLock.Unlock()
-
-	if found {
-		ch <- ok != 0
-	}
-}
-
-// forgetPdfPending unblocks a waiter whose callback struct is destroyed
-// without ever having been called. Called from goMemoryRelease; a no-op for
-// unrelated pointers.
-func forgetPdfPending(it unsafe.Pointer) {
-	pdfPendingLock.Lock()
-	ch, found := pdfPending[it]
-	delete(pdfPending, it)
-	pdfPendingLock.Unlock()
-
-	if found {
-		close(ch)
-	}
-}
-
-func (b *browser) PrintToPdf(path string, options PdfPrintOptions) error {
-	ptr := b.retainPtr()
-	if ptr == nil {
-		return &BrowserNotInitialized{}
-	}
-	defer releaseBase(unsafe.Pointer(ptr))
-
-	callback := C.cPdfPrintCallbackCreate()
-	ch := make(chan bool, 1)
-	pdfPendingLock.Lock()
-	pdfPending[unsafe.Pointer(callback)] = ch
-	pdfPendingLock.Unlock()
-
-	cPath := cefString(path)
-	defer cefStringFree(cPath)
-
-	// print_to_pdf consumes the callback reference
-	C.cBridgeBrowserPrintToPdf(ptr, cPath, cBool(options.Landscape), cBool(options.PrintBackground), callback)
-
-	// on_pdf_print_finished runs on the UI thread (see uiWaitPump)
-	uw := beginUIWait()
-	defer uw.stop()
-	timeout := time.NewTimer(30 * time.Second)
-	defer timeout.Stop()
-
-	for {
-		select {
-		case ok, delivered := <-ch:
-			if !delivered {
-				return errors.New("pdf print aborted")
-			}
-			if !ok {
-				return errors.New("pdf print failed")
-			}
-			return nil
-		case <-uw.tick():
-			uw.run()
-		case <-timeout.C:
-			pdfPendingLock.Lock()
-			delete(pdfPending, unsafe.Pointer(callback))
-			pdfPendingLock.Unlock()
-			return errors.New("timed out waiting for the pdf print")
-		}
-	}
-}
-
 func (b *browser) Redraw() error {
 	b.Lock()
 	defer b.Unlock()
@@ -501,6 +448,7 @@ func (b *browser) Reload() error {
 	if nil == b.ptr {
 		return &BrowserNotInitialized{}
 	}
+	b.ready.navigationRequested()
 	C.cBridgeBrowserReload(b.ptr)
 	return nil
 
@@ -513,6 +461,7 @@ func (b *browser) ReloadIgnoreCache() error {
 	if nil == b.ptr {
 		return &BrowserNotInitialized{}
 	}
+	b.ready.navigationRequested()
 	C.cBridgeBrowserReloadIgnoreCache(b.ptr)
 	return nil
 
@@ -604,10 +553,18 @@ func (b *browser) LoadString(data string, url string) {
 	urlString := cefString(dataURLForHTML(data))
 	defer cefStringFree(urlString)
 
+	b.site.Store(nil)
+	b.ready.navigationRequested()
 	C.cBridgeBrowserLoadUrl(b.ptr, urlString)
 }
 
 func (b *browser) LoadUrl(url string) {
+	b.site.Store(nil)
+	b.loadUrl(url)
+}
+
+// loadUrl navigates without touching the LoadHTML site.
+func (b *browser) loadUrl(url string) {
 	b.Lock()
 	defer b.Unlock()
 
@@ -618,6 +575,7 @@ func (b *browser) LoadUrl(url string) {
 	urlString := cefString(url)
 	defer cefStringFree(urlString)
 
+	b.ready.navigationRequested()
 	C.cBridgeBrowserLoadUrl(b.ptr, urlString)
 }
 func (b *browser) FocusGained() {
