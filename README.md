@@ -1,5 +1,11 @@
 # gomium
 
+[![CI](https://github.com/timzifer/gomium/actions/workflows/ci.yml/badge.svg)](https://github.com/timzifer/gomium/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/timzifer/gomium.svg)](https://pkg.go.dev/github.com/timzifer/gomium)
+[![Release](https://img.shields.io/github/v/release/timzifer/gomium?sort=semver)](https://github.com/timzifer/gomium/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/timzifer/gomium)](go.mod)
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+
 Go bindings for the [Chromium Embedded Framework](https://bitbucket.org/chromiumembedded/cef)
 (CEF), built directly on the C API (`libcef`) — no C++ wrapper, no `libcef_dll_wrapper`.
 
